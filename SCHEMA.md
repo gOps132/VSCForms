@@ -181,6 +181,14 @@ per line on stdout. Never log to stdout — diagnostics go to stderr, or they co
 { "id": 4, "cmd": "new",     "name": "MyDialog", "parent": "/abs/dir" }
 ```
 
+### `detect` — read-only Open in Designer routing
+
+`{ "id": 8, "cmd": "detect", "path": "/work/App/Dialog.cs", "workspaceRoot": "/work" }`
+returns `{ "id": 8, "ok": true, "designer": "/work/App/Dialog.Designer.cs" }`.
+An empty `designer` means no unambiguous match. The host supplies the containing
+workspace folder for code-behind; direct `.Designer.cs` inputs bypass detection.
+Only saved files are inspected. No MSBuild evaluation, imports, or writes.
+
 ### `new` — project generation
 
 Creates a WinForms project by shelling out to `dotnet new`, plus a classic `.sln`. `template`

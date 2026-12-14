@@ -58,6 +58,8 @@ jobs:
         run: dotnet build engine -c Debug -v q --nologo
       - run: npm --prefix extension ci
       - run: npm --prefix extension run compile
+      - name: WinForms project and designer command detection
+        run: node test/form-detection.js
       - name: canvas DOM harness
         run: node extension/test/hostHarness.js
       - name: end-to-end (canvas -> host -> engine -> file)

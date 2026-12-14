@@ -60,6 +60,11 @@ public static class Program
             case "ping":
                 return new Response { Id = req.Id, Ok = true };
 
+            case "detect":
+                if (string.IsNullOrEmpty(req.Path)) throw new DesignException("path is required", "bad-request");
+                return new Response { Id = req.Id, Ok = true,
+                    Designer = FormDetection.Resolve(req.Path, req.WorkspaceRoot) ?? "" };
+
             case "parse":
             {
                 if (string.IsNullOrEmpty(req.Path)) throw new DesignException("path is required", "bad-request");

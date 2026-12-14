@@ -149,6 +149,18 @@ async function run(vscode) {
         }
     });
 
+    await test('code-behind stays text until Open in Designer opens its sibling', async () => {
+        const dir = path.join(ROOT, 'fixtures', 'wired');
+        const code = vscode.Uri.file(path.join(dir, 'WiredForm.cs'));
+        const designer = path.join(dir, 'WiredForm.Designer.cs');
+        await vscode.commands.executeCommand('vscode.open', code);
+        await waitFor(() => vscode.window.activeTextEditor?.document.uri.fsPath === code.fsPath, 8000, 'C# text editor');
+        await vscode.commands.executeCommand('vscforms.openInDesigner');
+        await waitFor(() => isOurEditor(vscode) &&
+            vscode.window.tabGroups.activeTabGroup.activeTab.input.uri.fsPath === designer, 8000, 'paired designer');
+        await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    });
+
     // The command shows two dialogs, so it cannot be invoked here. What CAN be asserted — and
     // what actually broke before — is that the engine call it makes works from inside the
     // extension host, and that the result opens in OUR editor rather than the text editor.

@@ -766,9 +766,26 @@ export function activate(context: vscode.ExtensionContext): void {
     );
 
     context.subscriptions.push(
-        vscode.commands.registerCommand('vscforms.openInDesigner', async () => {
-            const uri = vscode.window.activeTextEditor?.document.uri;
-            if (uri) await vscode.commands.executeCommand('vscode.openWith', uri, DesignerEditorProvider.viewType);
+        vscode.commands.registerCommand('vscforms.openInDesigner', async (uriArg?: vscode.Uri) => {
+            const uri = uriArg ?? vscode.window.activeTextEditor?.document.uri;
+            // Run's findProjectFile can search unrelated roots or prompt for a project.
+            // Designer discovery must stay inside the selected file's workspace folder.
+            let designer: string | undefined;
+            if (uri?.scheme === 'file' && /\.cs$/i.test(uri.fsPath)) {
+                const name = path.basename(uri.fsPath);
+                if (/\.Designer\.cs$/i.test(name)) {
+                    // Keep direct opens on the provider's existing parse/refusal path.
+                    if (!/^(Resources|Settings)\.Designer\.cs$/i.test(name)) designer = uri.fsPath;
+                } else {
+                    const folder = vscode.workspace.getWorkspaceFolder(uri);
+                    if (folder) designer = await engine.detect(uri.fsPath, folder.uri.fsPath);
+                }
+            }
+            if (!designer) {
+                void vscode.window.showWarningMessage('VSCForms: No matching WinForms designer found. Open a saved form in its project folder or select a .Designer.cs file directly.');
+                return;
+            }
+            await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(designer), DesignerEditorProvider.viewType);
         })
     );
 
