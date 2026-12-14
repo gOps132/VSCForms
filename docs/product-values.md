@@ -74,20 +74,21 @@ or how many people use it.
 
 | Listing | Publisher's stated scope | Prerequisites, in their words | Overlap with R1–R4 |
 |---|---|---|---|
-| [Modern WinForms Designer (Cross-Platform)](https://marketplace.visualstudio.com/items?itemName=ToTt0G.winforms-designer-modern) (ToTt0G) | Windows, macOS, Linux or WSL, x64 and ARM64 | "No .NET runtime needed to design." Running needs the .NET SDK. VS Code 1.85 or newer. | Claims R3 and cross-platform design. Closest claimed cross-platform single-install alternative (Dec 14). On macOS and Linux the listing describes a compile check and Live Preview; the exact difference from Windows is untested. |
+| [Modern WinForms Designer (Cross-Platform)](https://marketplace.visualstudio.com/items?itemName=ToTt0G.winforms-designer-modern) (ToTt0G) | Windows, macOS, Linux or WSL, x64 and ARM64 | "No .NET runtime needed to design." "Running a WinForms app still needs Windows and the .NET SDK (or MSBuild for .NET Framework)" (v1.1.0). VS Code 1.85 or newer. | Claims R3 and cross-platform design. The listing describes a compile check and Live Preview on macOS and Linux, not native execution of the app. |
 | [WinForms Designer for VS Code](https://marketplace.visualstudio.com/items?itemName=SkivHisink.winforms-designer-vscode) (SkivHisink) | "Windows x64." "Linux, macOS and WSL are not supported." | ".NET 10 Desktop Runtime." Disabled in untrusted workspaces. | Windows only. Fails R3 as stated. |
 | [NetForms Designer](https://marketplace.visualstudio.com/items?itemName=NetForms.netforms-designer) (NetForms) | Windows 10+ or Linux, x64 and arm64 | .NET 10 SDK. NuGet access the first time a project or form is created. | Its "Convert WinForms Project…" changes the `.csproj` (`UseWindowsForms` to its package; original kept as `.csproj.winforms.bak`). That is a project migration, which R1 excludes. |
 | [FinallyForms – WinForms Designer](https://marketplace.visualstudio.com/items?itemName=finallyforms.finallyforms-vscode) (FinallyForms) | Windows 10 or 11 | "a separate Windows application" the extension launches. | Separate app. Fails R2 as stated. |
 
 **Implication.** R3 (no .NET for design) is a claim another listing already makes. It is not a
-differentiator on its own. This document does not claim unique positioning.
+differentiator on its own. ToTt0G also claims Dock and Anchor support **[listing]**, while
+VSCForms currently refuses those forms (§6). Neither claim establishes comparative fidelity.
 
 ## 5. Current state against the promise
 
 | Req | Status | Evidence |
 |---|---|---|
 | Install one extension | **Not met for users.** Install is from source (build the engine, package, `code --install-extension`). No release exists, so there is no download. The `.vsix` is per platform ([ADR 0002](adr/0002-distribution.md)), so "one extension" means one per platform. | **[verified]** [README](../README.md):115–141 ("From release (when available)"); CI artifacts only ([`ci.yml`](../.github/workflows/ci.yml):234) |
-| R1 no migration | **Designed for, not tested on a clean install.** Opening a Designer File edits only that file. Rename is the exception: it also rewrites code-behind receivers ([ADR 0008](adr/0008-rename-boundary.md)), and only when the user renames. | **[verified]** engine writes only the Designer File on generate; **[untested]** on a clean install |
+| R1 no migration | **Designed for, not tested on a clean install.** Layout edits change only the Designer File. Two operations can also edit code-behind: renaming a control updates references ([ADR 0008](adr/0008-rename-boundary.md)), and wiring an event can insert a new handler ([ADR 0011](adr/0011-event-scaffolding-boundary.md)). Neither requires project migration. | **[verified]** `rename` and `wireEvent` in [`Program.cs`](../engine/src/Program.cs):161–192; **[untested]** on a clean install |
 | R2 no plugins | **Designed for.** No extension dependencies declared. | **[verified]** `package.json` |
 | R3 no .NET for design | **Designed for.** Engine is published self-contained ([`publish-engine.js`](../scripts/publish-engine.js), `--self-contained true`). Design code path does not call `dotnet`. | **[verified]** / **[recorded]** ADR 0002. **[untested]** on a machine with no .NET |
 | R4 no Wine for design | **Designed for.** Wine is used only by the run commands. | **[verified]** `projectRunner.ts`. **[untested]** |
@@ -109,7 +110,7 @@ These are facts today, not goals.
 - **No pixel parity.** The canvas is a layout view ([ADR 0006](adr/0006-serializer-not-renderer.md)).
 - **Runtime layout check runs on Windows CI only** ([tracker](tracker.md) §1).
 - **Visual Studio reopen is manual.** Checked in the Windows VM workflow ([`utm-windows.md`](agents/utm-windows.md), "Visual Studio WinForms Designer Parity Workflow"). No automated gate.
-- **Minimum VS Code version is inconsistent.** `package.json` `engines` says `^1.80.0`, README says 1.90+, and the ToTt0G listing says 1.85. Which is correct is **[untested]**.
+- **Minimum VS Code version is inconsistent.** `package.json` `engines` says `^1.80.0`; README says 1.90+. The minimum working version is **[untested]**.
 - **Run needs Wine and the .NET SDK** on macOS and Linux (§3).
 
 ## 7. Proposed targets (measurable acceptance criteria)
@@ -135,7 +136,8 @@ Today: **[untested]**. The integration tier loads the extension from source with
 
 Method: copy a fixture project, hash every file under it, move one control, save, hash again.
 
-- **E1** Exactly one file changes: the Designer File. Rename is excluded and has its own rules.
+- **E1** Moving the control changes exactly one file: the Designer File. This check excludes
+  control renames and event wiring, which can also change code-behind (§5).
 - **E2** Only the intended statements change. Line endings, UTF-8 BOM and indentation are unchanged
   ([AGENTS.md](../AGENTS.md) invariant 3).
 - **E3** Open and save with no edit leaves the file byte-identical.
@@ -167,7 +169,9 @@ E2 and E4 as written are **[recorded]** in the tracker (§2 E1) and [AGENTS.md](
 
 ### 7.5 Design and run stay separate
 
-- **D1** Criteria 7.1–7.4 must pass with no .NET SDK and no Wine.
+- **D1** Perform the design steps in §§7.1–7.3 without a separate .NET installation or Wine.
+  Run the differential matrix separately. For §7.4, transfer the edited project to a Windows
+  environment with the .NET SDK and Visual Studio for build and reopen verification.
 - **D2** Run is measured separately. Its prerequisites (Wine, .NET SDK) are documented in §3 and are not part of the promise.
 
 ## 8. Measuring installs
@@ -185,7 +189,9 @@ decision first. This document does not propose either.
 4. **ADR 0003 refers to "the marketplace listing"** for refusal wording. The repo does not reference a
    listing for this extension. Not checked against the Marketplace.
 5. **Clean-profile install is not automated** (§7.1).
-6. **Review.** Dinesh review is required before merge, per the issue.
+6. **Event scaffolding.** [README](../README.md):220 still lists handler generation as out of
+   scope for v1. [ADR 0011](adr/0011-event-scaffolding-boundary.md) and the `wireEvent`
+   implementation in [`Program.cs`](../engine/src/Program.cs):174–191 show otherwise.
 
 ## 10. Verification of this document
 
