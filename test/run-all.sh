@@ -18,6 +18,9 @@ dotnet build engine -v q --nologo >/dev/null 2>&1 || { echo "engine build FAILED
 step "build extension (typescript)"
 (cd extension && npm run --silent compile) && echo "tsc OK" || { echo "tsc FAILED"; FAIL=1; }
 
+step "single-install VSIX regressions"
+python3 test/test-vsix.py || FAIL=1
+
 step "roslyn + compile tiers"
 ./test/verify.sh || FAIL=1
 

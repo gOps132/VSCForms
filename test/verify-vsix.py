@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import stat
 import struct
 import subprocess
@@ -37,7 +38,8 @@ def check_engine(data, target):
     require(valid, f"wrong executable format or CPU for {target}")
 
     # .NET single-file apphost: the 8 bytes before the bundle signature point at
-    # the embedded manifest. An ordinary build apphost has a zero offset.
+    # the embedded manifest (major_version: uint32, minor_version: uint32, file_count: int32).
+    # An ordinary build apphost has a zero offset; a corrupt/empty bundle has file_count <= 0.
     marker = data.find(
         bytes.fromhex(
             "8b1202b96a612038727b930214d7a03213f5b9e6efae3318ee3b2dce24b36aae"
@@ -45,10 +47,16 @@ def check_engine(data, target):
     )
     offset = struct.unpack_from("<Q", data, marker - 8)[0] if marker >= 8 else 0
     require(
-        0 < offset < len(data)
+        0 < offset and offset + 12 <= len(data),
+        "missing self-contained engine bundle",
+    )
+    major, _minor, file_count = struct.unpack_from("<IIi", data, offset)
+    require(
+        major >= 1
+        and file_count > 0
         and b"vscforms-engine.dll" in data[offset:]
         and b"System.Private.CoreLib.dll" in data[offset:],
-        "missing self-contained engine bundle",
+        "missing or empty self-contained engine bundle",
     )
 
 
@@ -56,6 +64,7 @@ def verify(filename, target):
     name = "vscforms-engine" + (".exe" if target.startswith("win32") else "")
     expected = f"extension/bin/{target}/{name}"
     with ZipFile(filename) as archive:
+        names = set(archive.namelist())
         identity = ET.fromstring(archive.read("extension.vsixmanifest")).find(
             ".//{*}Identity"
         )
@@ -66,6 +75,23 @@ def verify(filename, target):
             and not package.get("extensionPack"),
             "design must not require companion extensions",
         )
+        main_entry = "extension/out/extension.js"
+        require(
+            package.get("main") in ("./out/extension.js", "out/extension.js")
+            and main_entry in names
+            and archive.getinfo(main_entry).file_size > 0,
+            f"missing or empty extension entrypoint {main_entry or '(unset)'}",
+        )
+        for asset in ("extension/media/canvas.js", "extension/media/canvas.css"):
+            require(
+                asset in names and archive.getinfo(asset).file_size > 0,
+                f"missing or empty webview asset {asset}",
+            )
+        for js_name in sorted(n for n in names if n.startswith("extension/out/") and n.endswith(".js")):
+            require(
+                not re.search(rb"\bextensions\s*\.\s*getExtension\s*\(", archive.read(js_name)),
+                f"companion extension lookup forbidden in {js_name}",
+            )
         engines = [
             p
             for p in archive.namelist()
