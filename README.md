@@ -92,10 +92,9 @@ VSCForms parses `InitializeComponent()` with Roslyn, renders it as an interactiv
 
 ### Prerequisites
 
-* **.NET SDK 10.0+** — [Download](https://dotnet.microsoft.com/download)
-* **Node.js 20+** — [Download](https://nodejs.org/)
-* **VS Code 1.90+** — [Download](https://code.visualstudio.com/)
-* **Git** — [Download](https://git-scm.com/)
+* **Design existing forms:** desktop [VS Code](https://code.visualstudio.com/) and one matching VSCForms VSIX. No separate .NET SDK or runtime, Wine, companion extension or project migration.
+* **Create or build projects:** a compatible .NET SDK. **Run in Wine** on macOS/Linux also needs Wine.
+* **Build the extension from source:** Git, Node.js 22+ and .NET SDK 10.
 
 <details>
 <summary><strong>macOS/Linux: Wine (for running forms)</strong></summary>
@@ -114,6 +113,10 @@ wine --version
 
 ### Installation
 
+1. Sign in to GitHub and open a successful [CI run](https://github.com/gOps132/VSCForms/actions/workflows/ci.yml) containing the [#95 packaging fix](https://github.com/gOps132/VSCForms/issues/95). Under **Artifacts**, download and unzip **one** matching your VS Code OS and CPU: `vscforms-osx-arm64` (Apple silicon), `vscforms-osx-x64` (Intel Mac), `vscforms-linux-x64`, `vscforms-linux-arm64` or `vscforms-win-x64`. CI artifacts expire.
+2. In VS Code, run **Extensions: Install from VSIX…**, select the extracted `.vsix` and reload if prompted.
+3. Open a trusted local folder and a supported `*.Designer.cs`. In **WinForms Designer**, move a control and save. If you see source, use **Reopen Editor With… → WinForms Designer**.
+
 **From source (development):**
 
 ```bash
@@ -122,23 +125,27 @@ git clone https://github.com/gOps132/VSCForms.git
 cd VSCForms
 
 # 2. Build the Roslyn engine (self-contained for your platform)
-./scripts/publish-engine.js
+node scripts/publish-engine.js
 
 # 3. Install extension dependencies and compile
-cd extension && npm install && npm run compile && cd ..
+npm --prefix extension ci
 
 # 4. Package the VSIX
 node scripts/package-all.js
 
-# 5. Install in VS Code
-code --install-extension dist/vscforms-$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m).vsix
+# 5. Install in VS Code (use the filename printed by the package script)
+code --install-extension dist/vscforms-darwin-arm64.vsix
 ```
 
-**From release (when available):**
+**Verify a package (contributors):** Python 3.9+ checks the archive and pings native builds.
+The desktop smoke test needs the npm dependencies above, a display and the absolute path to
+the VS Code executable. It opens a temporary profile with a copied fixture, focuses the test
+window and verifies the saved bytes. A fresh profile does not establish a clean OS.
 
 ```bash
-# Download latest .vsix from GitHub Releases and install
-code --install-extension vscforms-<platform>.vsix
+python3 test/test-vsix.py
+python3 test/verify-vsix.py dist/vscforms-darwin-arm64.vsix darwin-arm64
+node test/run-installed-vsix.js dist/vscforms-darwin-arm64.vsix '/Applications/Visual Studio Code.app/Contents/MacOS/Code'
 ```
 
 #### Rebuild and reinstall after changes
