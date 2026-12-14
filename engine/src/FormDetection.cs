@@ -124,18 +124,26 @@ internal static class FormDetection
         var compile = items.Where(i => i.Name == ns + "Compile").ToArray();
         bool Included(string path)
         {
-            var relative = Path.GetRelativePath(Path.GetDirectoryName(project)!, path).Replace('\\', '/');
-            bool NamesFile(XAttribute? attr) => attr?.Value.Replace('\\', '/').Equals(relative, IgnoreCase) == true;
+            bool IsPattern(string value) => value.IndexOfAny(['*', '?', ';', '$', '@', '%']) >= 0;
+            bool NamesFile(XAttribute? attr)
+            {
+                if (attr is null || IsPattern(attr.Value)) return false;
+                var literal = attr.Value.Trim().Replace('\\', '/');
+                return literal.Length > 0 && Path.GetFullPath(literal, Path.GetDirectoryName(project)!)
+                    .Equals(path, IgnoreCase);
+            }
             // Do not expand MSBuild expressions or assume a wildcard exclusion is harmless.
             foreach (var removal in compile.Attributes("Remove"))
             {
-                if (NamesFile(removal) || removal.Value.IndexOfAny(['*', '?', ';', '$', '@', '%']) >= 0)
+                if (IsPattern(removal.Value) || NamesFile(removal))
                     return false;
             }
             var entries = compile.Where(i => NamesFile(i.Attribute("Include")) || NamesFile(i.Attribute("Update"))).ToArray();
             if (entries.Length == 0) return implicitCompile;
             if (entries.Length != 1 || !Unconditional(entries[0]) ||
                 (!implicitCompile && entries[0].Attribute("Include") is null)) return false;
+            var exclude = entries[0].Attribute("Exclude");
+            if (exclude != null && (IsPattern(exclude.Value) || NamesFile(exclude))) return false;
             var parent = entries[0].Element(ns + "DependentUpon")?.Value.Trim();
             return parent is null || (path == designer && parent.Equals(Path.GetFileName(code), IgnoreCase));
         }

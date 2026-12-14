@@ -63,6 +63,14 @@ async function main() {
     pair('sdk/Shadowed', 'class Form {} namespace Demo.Views { partial class Dialog : Form {} }');
     pair('sdk/Alias', 'using Form = Custom.Widget; ' + code);
     pair('sdk/Removed');
+    pair('sdk/DotRemove/Views');
+    write('sdk/DotRemove/App.csproj', sdk.replace('</Project>', '<ItemGroup><Compile Remove=".\\Views\\Dialog.Designer.cs" /></ItemGroup></Project>'));
+    pair('legacy/ExplicitExclude');
+    write('legacy/ExplicitExclude/App.csproj', `<Project><ItemGroup>
+        <Reference Include="System.Windows.Forms" />
+        <Compile Include="Dialog.cs" />
+        <Compile Include="Dialog.Designer.cs" Exclude="./Dialog.Designer.cs" />
+    </ItemGroup></Project>`);
     write('sdk/Removed/App.csproj', sdk.replace('</Project>', '<ItemGroup><Compile Remove="*.Designer.cs" /></ItemGroup></Project>'));
     pair('sdk/BadParent');
     write('sdk/BadParent/App.csproj', sdk.replace('</Project>', '<ItemGroup><Compile Update="Dialog.Designer.cs"><DependentUpon>Other.cs</DependentUpon></Compile></ItemGroup></Project>'));
@@ -113,6 +121,8 @@ async function main() {
     }
     await check(undefined, 'sdk/Views/Dialog.Designer.cs');
     await check('legacy/Views/Dialog.cs', 'legacy/Views/Dialog.Designer.cs');
+    await check('sdk/DotRemove/Views/Dialog.cs');
+    await check('legacy/ExplicitExclude/Dialog.cs');
     await check('Standalone.Designer.cs', 'Standalone.Designer.cs');
     await check('Refused.Designer.cs', 'Refused.Designer.cs');
     if (process.platform !== 'win32') await check('sdk/Linked/Dialog.cs');
