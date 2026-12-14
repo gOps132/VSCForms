@@ -1,7 +1,7 @@
 # Product values and the single-install promise
 
 Status: **proposed, for review** (VSCF-001, [#89](https://github.com/gOps132/VSCForms/issues/89)).
-This is a documentation change only. It does not change code, packaging, or
+This proposal does not change product behavior, packaging, or
 [`docs/tracker.md`](tracker.md). Where this file and the tracker disagree, the tracker wins on
 state, and §9 lists the disagreements found.
 
@@ -196,5 +196,5 @@ decision first. This document does not propose either.
 ## 10. Verification of this document
 
 - Every `[verified]` tag above was checked by reading the cited line at `e07dfd9`.
-- No code was built or run. This change is documentation only.
+- The clean-profile design and Visual Studio reopen checks remain untested here.
 - Local relative links and `git diff --check` were run before commit (see the PR description).
