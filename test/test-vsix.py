@@ -1,28 +1,63 @@
-"""Regression for #95: a valid target with build output instead of publish output."""
+"""Single-install archive checks (#95, #99). Never execute a synthetic engine."""
 
 from pathlib import Path
-import subprocess
-import sys
+import json
+import runpy
+import stat
+import struct
 import tempfile
-from zipfile import ZipFile
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile, ZipInfo
 
-with tempfile.TemporaryDirectory() as tmp:
-    bad = Path(tmp, "broken.vsix")
-    with ZipFile(bad, "w") as archive:
-        archive.writestr(
-            "extension.vsixmanifest",
-            '<PackageManifest><Metadata><Identity TargetPlatform="linux-x64"/></Metadata></PackageManifest>',
-        )
-        archive.writestr("extension/package.json", "{}")
-        for suffix in ["", ".dll", ".deps.json", ".runtimeconfig.json"]:
-            archive.writestr("extension/bin/linux-x64/vscforms-engine" + suffix, b"")
-    result = subprocess.run(
-        [sys.executable, Path(__file__).with_name("verify-vsix.py"), bad, "linux-x64"],
-        capture_output=True,
-    )
-    if (
-        not result.returncode
-        or b"expected only extension/bin/linux-x64/vscforms-engine" not in result.stderr
-    ):
-        sys.exit(f"Expected rejection of build output, got {result}")
-    print("Rejected VSIX containing build output")
+verify = runpy.run_path(str(Path(__file__).with_name("verify-vsix.py")))["verify"]
+
+
+class ArchiveTests(unittest.TestCase):
+    def check(self, *, package=None, omit=None, host=b"exports.activate = () => {};",
+              count=2, sidecars=False):
+        files = {"out/extension.js": host, "media/canvas.js": b"// JS", "media/canvas.css": b"/* CSS */"}
+        header = bytearray(64)
+        header[:6] = b"\x7fELF\x02\x01"
+        struct.pack_into("<H", header, 18, 183)
+        marker = bytes.fromhex("8b1202b96a612038727b930214d7a03213f5b9e6efae3318ee3b2dce24b36aae")
+        data = (header + struct.pack("<Q", 104) + marker + struct.pack("<IIi", 6, 0, count)
+                + b"vscforms-engine.dll\0System.Private.CoreLib.dll\0")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "test.vsix")
+            with ZipFile(path, "w") as archive:
+                archive.writestr("extension.vsixmanifest", '<PackageManifest><Identity TargetPlatform="linux-arm64"/></PackageManifest>')
+                manifest = {"main": "./out/extension.js", **(package or {})}
+                archive.writestr("extension/package.json", json.dumps(manifest))
+                for name, content in files.items():
+                    if name != omit:
+                        archive.writestr("extension/" + name, content)
+                engine = ZipInfo("extension/bin/linux-arm64/vscforms-engine")
+                engine.external_attr = (stat.S_IFREG | 0o755) << 16
+                archive.writestr(engine, data)
+                if sidecars:
+                    for suffix in (".dll", ".deps.json", ".runtimeconfig.json"):
+                        archive.writestr(engine.filename + suffix, b"")
+            with patch("platform.system", return_value="Darwin"):
+                verify(path, "linux-arm64")
+
+    def test_archive(self):
+        self.check()
+        for reason, change in [
+            ("expected only", {"sidecars": True}),
+            ("companion extensions", {"package": {"extensionDependencies": ["vendor.plugin"]}}),
+            ("companion extensions", {"package": {"extensionPack": ["vendor.plugin"]}}),
+            ("companion extension lookup", {"host": b"vscode.extensions.getExtension ('vendor.plugin')"}),
+            ("entrypoint", {"omit": "out/extension.js"}),
+            ("entrypoint", {"host": b""}),
+            ("entrypoint", {"package": {"main": "../out/extension.js"}}),
+            ("webview asset", {"omit": "media/canvas.js"}),
+            ("webview asset", {"omit": "media/canvas.css"}),
+            ("empty self-contained", {"count": 0}),
+        ]:
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, reason):
+                self.check(**change)
+
+
+if __name__ == "__main__":
+    unittest.main()
