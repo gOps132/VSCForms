@@ -20,6 +20,12 @@ fixed, `SCHEMA.md`'s `textAlign` shape documented). Re-verify by reading
 
 ## 1. Where we are
 
+- **Single-install design** ([#95](https://github.com/gOps132/VSCForms/issues/95),
+  [ADR 0002](adr/0002-distribution.md)): CI packages one self-contained engine
+  per [platform artifact](../README.md#installation). Opening, editing and saving
+  existing supported forms needs no companion extension, separate .NET or Wine.
+  Installed VSIX exercised on macOS arm64 with VS Code 1.150.0 and a temporary
+  profile; clean-OS and other-platform desktop runs remain unverified.
 - **19 handled types** (`TypeTable.Handled`, mirrored by canvas `HANDLED` —
   both directions enforced by `test/verify.sh`): Button, Label, TextBox,
   CheckBox, RadioButton, ComboBox, ListBox, PictureBox, Panel, GroupBox,

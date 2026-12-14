@@ -267,6 +267,8 @@ async function extractDomMetrics(port) {
 }
 
 module.exports = {
+    pageClient,
+    pressKey,
     sendUndo,
     sendRedo,
     focusCanvas,
