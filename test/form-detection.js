@@ -60,6 +60,18 @@ async function main() {
     write('outside.csproj', sdk);
     write('sdk/App.csproj', sdk);
     pair('sdk/Views');
+    pair('sdk/Shadowed', 'class Form {} namespace Demo.Views { partial class Dialog : Form {} }');
+    pair('sdk/Alias', 'using Form = Custom.Widget; ' + code);
+    pair('sdk/Removed');
+    write('sdk/Removed/App.csproj', sdk.replace('</Project>', '<ItemGroup><Compile Remove="*.Designer.cs" /></ItemGroup></Project>'));
+    pair('sdk/BadParent');
+    write('sdk/BadParent/App.csproj', sdk.replace('</Project>', '<ItemGroup><Compile Update="Dialog.Designer.cs"><DependentUpon>Other.cs</DependentUpon></Compile></ItemGroup></Project>'));
+    pair('sdk/Conditional');
+    write('sdk/Conditional/App.csproj', sdk.replace('<PropertyGroup>', '<PropertyGroup Condition="false">'));
+    pair('sdk/Malformed');
+    write('sdk/Malformed/App.csproj', sdk.slice(0, -3));
+    pair('sdk/obj');
+    if (process.platform !== 'win32') fs.symlinkSync(path.join(tmp, 'loose'), path.join(tmp, 'sdk/Linked'));
     write('legacy/App.csproj', `<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003"><ItemGroup>
         <Reference Include="System.Windows.Forms, Version=4.0.0.0" />
         <Compile Include="Views\\Dialog.cs"><SubType>Form</SubType></Compile>
@@ -70,6 +82,7 @@ async function main() {
     pair('boundary');
     pair('loose');
     write('Standalone.Designer.cs', designer);
+    write('Refused.Designer.cs', 'partial class Refused { void InitializeComponent() { this.Dock = DockStyle.Fill; } }');
     write('sdk/Properties/Resources.Designer.cs', 'internal class Resources {}');
     write('sdk/Properties/Settings.Designer.cs', 'partial class Settings : ApplicationSettingsBase {}');
     write('sdk/Missing.cs', code);
@@ -101,7 +114,10 @@ async function main() {
     await check(undefined, 'sdk/Views/Dialog.Designer.cs');
     await check('legacy/Views/Dialog.cs', 'legacy/Views/Dialog.Designer.cs');
     await check('Standalone.Designer.cs', 'Standalone.Designer.cs');
+    await check('Refused.Designer.cs', 'Refused.Designer.cs');
+    if (process.platform !== 'win32') await check('sdk/Linked/Dialog.cs');
     for (const dir of ['legacy/Excluded', 'boundary', 'loose', 'negative', 'sdk/WrongType', 'sdk/WrongName',
+        'sdk/Shadowed', 'sdk/Alias', 'sdk/Removed', 'sdk/BadParent', 'sdk/Conditional', 'sdk/Malformed', 'sdk/obj',
         'sdk/WrongNamespace', 'sdk/Comment', 'sdk/String', 'sdk/Ambiguous', 'sdk/Nested', 'sdk/Many']) {
         await check(`${dir}/Dialog.cs`);
     }

@@ -42,7 +42,11 @@ fixed, `SCHEMA.md`'s `textAlign` shape documented). Re-verify by reading
   ScrollBars, leaf Minimum/Maximum/Value (TrackBar, ProgressBar,
   NumericUpDown), Checked, TextAlign, BorderStyle, AutoSize, form
   ClientSize/Text/BackColor.
-- **Engine commands:** `parse`, `generate`, `ping`, `new` (project
+- **Form detection** (shipped, [#97](https://github.com/gOps132/VSCForms/issues/97),
+  [contract](../SCHEMA.md#detect--read-only-open-in-designer-routing)): Open in Designer resolves
+  matching saved partial forms in the nearest unambiguous SDK or legacy WinForms project
+  within the selected workspace folder. Direct Designer File opening remains standalone.
+- **Engine commands:** `detect`, `parse`, `generate`, `ping`, `new` (project
   generation), `rename` (Designer File + code-behind member-access receivers
   only, ADR 0008), `wireEvent`, `unwireEvent` (dual-file surgical patch across
   `Form.Designer.cs` and `Form.cs`, ADR 0011).

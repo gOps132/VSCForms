@@ -133,6 +133,8 @@ public sealed class Request
     [JsonPropertyName("path")] public string? Path { get; set; }
     [JsonPropertyName("schema")] public FormSchema? Schema { get; set; }
 
+    [JsonPropertyName("workspaceRoot")] public string? WorkspaceRoot { get; set; } // detect
+
     // `new` only. `name` is a C# identifier; `parent` is an existing or creatable directory.
     [JsonPropertyName("name")] public string? Name { get; set; }
     [JsonPropertyName("parent")] public string? Parent { get; set; }
@@ -158,7 +160,7 @@ public sealed class Response
     [JsonPropertyName("errorKind")] public string? ErrorKind { get; set; }
     [JsonPropertyName("changed")] public bool? Changed { get; set; }
 
-    // `new` only. `designer` is "" for templates with no Designer file (e.g. winformslib).
+    // `new` and `detect`. `designer` is "" when no Designer file was found.
     [JsonPropertyName("projectDir")] public string? ProjectDir { get; set; }
     [JsonPropertyName("solution")] public string? Solution { get; set; }
     [JsonPropertyName("designer")] public string? Designer { get; set; }

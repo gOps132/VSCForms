@@ -192,7 +192,7 @@ code --install-extension dist/vscforms-<platform>.vsix --force
 ### Opening a Form
 
 1. **New Project**: `Ctrl+Shift+P` → **VSCForms: New Project…** → enter name → creates a `dotnet new winforms` project with classic `.sln` and opens `Form1.Designer.cs` in the canvas.
-2. **Existing File**: Double-click any `*.Designer.cs` — VSCForms activates automatically.
+2. **Existing File**: Open `Form1.cs` as text and run **VSCForms: Open in Designer** from the Command Palette. VSCForms checks the saved partial classes and nearest `.csproj` in the same workspace folder, without building. SDK projects need `UseWindowsForms=true`; legacy projects need a `System.Windows.Forms` reference and both source files listed. For standalone forms, custom base classes or ambiguous projects, open `Form1.Designer.cs` directly.
 
 ### Canvas Interactions
 

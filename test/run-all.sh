@@ -41,6 +41,9 @@ step "project generator"
 # in docs/adr/0007 is one fix away from coming back.
 [ -e scripts/new-project.sh ] && { echo "scripts/new-project.sh is back; the generator lives in the engine"; FAIL=1; }
 
+step "WinForms project and designer command detection"
+node test/form-detection.js || FAIL=1
+
 step "canvas harness"
 node extension/test/hostHarness.js || FAIL=1
 

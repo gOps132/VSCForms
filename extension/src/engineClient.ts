@@ -97,7 +97,7 @@ export class EngineClient implements vscode.Disposable {
     }
 
     private send(req: {
-        cmd: string; path?: string; schema?: unknown;
+        cmd: string; path?: string; schema?: unknown; workspaceRoot?: string;
         name?: string; parent?: string; template?: string; language?: string;
         from?: string; to?: string;
         controlId?: string; eventName?: string; handlerName?: string;
@@ -110,6 +110,12 @@ export class EngineClient implements vscode.Disposable {
                 if (err) { this.pending.delete(id); reject(err); }
             });
         });
+    }
+
+    async detect(filePath: string, workspaceRoot?: string): Promise<string | undefined> {
+        const res = await this.send({ cmd: 'detect', path: filePath, workspaceRoot });
+        if (!res.ok) throw new Error(res.error ?? 'Form detection failed');
+        return res.designer || undefined;
     }
 
     async parse(filePath: string): Promise<ParsedResult> {
