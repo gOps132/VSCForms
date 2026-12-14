@@ -8,7 +8,7 @@
 # exists so it cannot happen again.
 #
 # The generator is the ENGINE's `new` command, not a shell script (docs/adr/0007). That matters
-# here for two reasons: the csproj edit has to preserve the SDK's BOM and CRLF, and the engine
+# here for two reasons: the csproj edit has to preserve the SDK's BOM and line endings, and the engine
 # is the only component that already does byte-faithful file editing.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -110,25 +110,24 @@ else bad "no EnableWindowsTargeting — will fail with NETSDK1100 here"; fi
 [ -f "$DIR/CustomerForm.csproj.user" ] && ok "generated .csproj.user (VS needs it for the designer)" \
                                          || bad "no .csproj.user"
 
-# The property is injected after <OutputType>, which is where a human would write it.
-if python3 -c "
-import sys,re
-t=open('$DIR/CustomerForm.csproj',encoding='utf-8-sig').read()
-o=t.index('<OutputType>'); e=t.index('<EnableWindowsTargeting>')
-sys.exit(0 if o < e else 1)"; then
-  ok "property sits next to <OutputType>, where a human would put it"
-else bad "property injected in a surprising place"; fi
-
-# BOM and CRLF are part of 'identical to Visual Studio'. This is the assertion that caught the
-# shell script rewriting the SDK's CRLF as LF: reading with a StreamReader normalises newlines
-# on the way in, so a text-mode edit silently rewrites every line ending in the file.
-python3 - "$DIR/CustomerForm.csproj" <<'PY' && ok "csproj keeps the SDK's BOM and CRLF, byte for byte" || bad "csproj encoding changed"
+# Compare with the same SDK's untouched template. A fixed CRLF expectation cannot
+# distinguish a template that shipped with LF from a generator that lost CRLF.
+if dotnet new winforms --name CustomerForm --output "$WORK/baseline" --language 'C#' --no-restore >/dev/null; then
+  python3 - "$WORK/baseline/CustomerForm.csproj" "$DIR/CustomerForm.csproj" <<'PY' && ok "only the targeting property changed; SDK bytes preserved" || bad "unexpected csproj change"
+from pathlib import Path
 import sys
-d = open(sys.argv[1], 'rb').read()
-assert d[:3] == b'\xef\xbb\xbf', 'BOM lost'
-assert b'\r\n' in d, 'CRLF lost'
-assert d.count(b'\n') == d.count(b'\r\n'), 'some line endings became LF'
+
+original, actual = (Path(path).read_bytes() for path in sys.argv[1:])
+lines = original.splitlines(keepends=True)
+index, = [i for i, line in enumerate(lines) if b'<OutputType>' in line]
+eol = b'\r\n' if lines[index].endswith(b'\r\n') else b'\n'
+lines.insert(index + 1, b'    <EnableWindowsTargeting>true</EnableWindowsTargeting>' + eol)
+if actual != b''.join(lines):
+    sys.exit('Expected only one insertion after OutputType; check BOM, line endings and property placement')
 PY
+else
+  bad "could not generate the unmodified SDK reference project"
+fi
 
 sect "the generated project builds"
 if (cd "$DIR" && dotnet build -v q --nologo 2>&1 | grep -q "Build succeeded"); then
