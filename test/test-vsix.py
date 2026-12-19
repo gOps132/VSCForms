@@ -14,9 +14,9 @@ verify = runpy.run_path(str(Path(__file__).with_name("verify-vsix.py")))["verify
 
 
 class ArchiveTests(unittest.TestCase):
-    def check(self, *, package=None, omit=None, host=b"exports.activate = () => {};",
-              count=2, sidecars=False):
-        files = {"out/extension.js": host, "media/canvas.js": b"// JS", "media/canvas.css": b"/* CSS */"}
+    def check(self, *, package=None, omit=None, host=b"exports.activate = () => {}; /* default-src 'none' */",
+              canvas_js=b"// JS", canvas_css=b"/* CSS */", count=2, sidecars=False):
+        files = {"out/extension.js": host, "media/canvas.js": canvas_js, "media/canvas.css": canvas_css}
         header = bytearray(64)
         header[:6] = b"\x7fELF\x02\x01"
         struct.pack_into("<H", header, 18, 183)
@@ -53,6 +53,9 @@ class ArchiveTests(unittest.TestCase):
             ("entrypoint", {"package": {"main": "../out/extension.js"}}),
             ("webview asset", {"omit": "media/canvas.js"}),
             ("webview asset", {"omit": "media/canvas.css"}),
+            ("external network URL", {"canvas_js": b"fetch('https://example.invalid/font.woff2')"}),
+            ("external network URL", {"canvas_css": b"background: url('https://cdn.example.invalid/a.png');"}),
+            ("offline webview CSP", {"host": b"exports.activate = () => {};"}),
             ("empty self-contained", {"count": 0}),
         ]:
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, reason):

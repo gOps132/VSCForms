@@ -138,9 +138,12 @@ code --install-extension dist/vscforms-darwin-arm64.vsix
 ```
 
 **Verify a package (contributors):** Python 3.9+ checks the archive and pings native builds.
-The desktop smoke test needs the npm dependencies above, a display and the absolute path to
-the VS Code executable. It opens a temporary profile with a copied fixture, focuses the test
-window and verifies the saved bytes. A fresh profile does not establish a clean OS.
+The desktop smoke test needs the npm dependencies above, a display, macOS (for the
+process-scoped offline `sandbox-exec` wrapper) and the absolute path to the VS Code
+executable. It opens a temporary profile with a copied fixture, runs under an offline
+control, verifies the saved bytes and reopens the form. A fresh profile does not
+establish a clean OS; see [`docs/offline-verification.md`](docs/offline-verification.md)
+for the recorded scope and limits.
 
 ```bash
 python3 test/test-vsix.py
