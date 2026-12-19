@@ -62,6 +62,32 @@ else
   echo "  (skipping verify: no snapshot present — run npm run ux:capture to capture)"
 fi
 
+# Installed VSIX offline: needs a current platform VSIX and desktop VS Code.
+# The wrapper is macOS-only, so this skips cleanly elsewhere; see docs/offline-verification.md.
+step "installed VSIX offline (real VS Code)"
+if [ "${VSCFORMS_SKIP_INSTALLED_VSIX:-0}" = "1" ]; then
+  echo "  SKIP  VSCFORMS_SKIP_INSTALLED_VSIX=1"
+elif [ "$(uname -s)" != "Darwin" ]; then
+  echo "  SKIP  offline installed-VSIX isolation is macOS-only"
+else
+  case "$(uname -m)" in
+    arm64) VSIX_RID=darwin-arm64 ;;
+    x86_64) VSIX_RID=darwin-x64 ;;
+    *) VSIX_RID= ;;
+  esac
+  VSIX="dist/vscforms-${VSIX_RID}.vsix"
+  CODE_BIN="${VSCFORMS_VSCODE_BIN:-/Applications/Visual Studio Code.app/Contents/MacOS/Code}"
+  if [ -z "$VSIX_RID" ]; then
+    echo "  SKIP  unsupported macOS architecture $(uname -m)"
+  elif [ ! -f "$VSIX" ]; then
+    echo "  SKIP  $VSIX not found — run: node scripts/package-all.js"
+  elif [ ! -x "$CODE_BIN" ]; then
+    echo "  SKIP  desktop VS Code not found at $CODE_BIN (set VSCFORMS_VSCODE_BIN)"
+  else
+    node test/run-installed-vsix.js "$VSIX" "$CODE_BIN" || FAIL=1
+  fi
+fi
+
 # Real VS Code. Needs a display and the bundled engine, so it is opt-out via
 # VSCFORMS_SKIP_INTEGRATION=1 and skips cleanly on a headless machine.
 step "integration (real VS Code)"

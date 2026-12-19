@@ -87,11 +87,22 @@ def verify(filename, target):
                 asset in names and archive.getinfo(asset).file_size > 0,
                 f"missing or empty webview asset {asset}",
             )
+            urls = [
+                u
+                for u in re.findall(rb"https?://[^\s\"'<>)]+", archive.read(asset))
+                if u != b"http://www.w3.org/2000/svg"
+            ]
+            require(not urls, f"external network URL forbidden in {asset}: {urls[:1]!r}")
         for js_name in sorted(n for n in names if n.startswith("extension/out/") and n.endswith(".js")):
+            js_data = archive.read(js_name)
             require(
-                not re.search(rb"\bextensions\s*\.\s*getExtension\s*\(", archive.read(js_name)),
+                not re.search(rb"\bextensions\s*\.\s*getExtension\s*\(", js_data),
                 f"companion extension lookup forbidden in {js_name}",
             )
+        require(
+            b"default-src 'none'" in archive.read(main_entry),
+            f"offline webview CSP missing default-src 'none' in {main_entry}",
+        )
         engines = [
             p
             for p in archive.namelist()
