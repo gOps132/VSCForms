@@ -109,7 +109,7 @@ HIERARCHIES = [
     ("tab", ["TabControl", "TabPage"]),
 ]
 
-# The 19 handled types, in engine/src/TypeTable.cs order. The order matters: it is the
+# The 30 handled types, in engine/src/TypeTable.cs order. The order matters: it is the
 # order the manifest lists, so the matrix is reproducible.
 TYPES = [
     "Button",
@@ -128,6 +128,17 @@ TYPES = [
     "DateTimePicker",
     "TabControl",
     "TabPage",
+    "LinkLabel",
+    "RichTextBox",
+    "MaskedTextBox",
+    "CheckedListBox",
+    "MonthCalendar",
+    "HScrollBar",
+    "VScrollBar",
+    "DomainUpDown",
+    "SplitContainer",
+    "TableLayoutPanel",
+    "FlowLayoutPanel",
     "DataGridView",
     "ListView",
     "TreeView",
@@ -151,6 +162,17 @@ PREFIX = {
     "DateTimePicker": "dtp",
     "TabControl": "tab",
     "TabPage": "tab",
+    "LinkLabel": "lnk",
+    "RichTextBox": "rtb",
+    "MaskedTextBox": "mtb",
+    "CheckedListBox": "clb",
+    "MonthCalendar": "mcl",
+    "HScrollBar": "hsb",
+    "VScrollBar": "vsb",
+    "DomainUpDown": "dud",
+    "SplitContainer": "spl",
+    "TableLayoutPanel": "tlp",
+    "FlowLayoutPanel": "flp",
     "DataGridView": "dgv",
     "ListView": "lvw",
     "TreeView": "tvw",
@@ -164,6 +186,13 @@ NO_TEXT = {
     "NumericUpDown",
     "DateTimePicker",
     "TabControl",
+    "MonthCalendar",
+    "HScrollBar",
+    "VScrollBar",
+    "DomainUpDown",
+    "SplitContainer",
+    "TableLayoutPanel",
+    "FlowLayoutPanel",
     "DataGridView",
     "ListView",
     "TreeView",
@@ -180,14 +209,18 @@ HAS_FONT = {
     "ListBox",
     "GroupBox",
     "TabPage",
+    "LinkLabel",
+    "RichTextBox",
+    "MaskedTextBox",
+    "CheckedListBox",
 }
 
 # The per-type sizes written into matrix Designer files (#65).
 # Leaf controls with constrained or font-driven heights (TextBox, ComboBox,
-# DateTimePicker, NumericUpDown, TrackBar) MUST declare the exact size the
-# WinForms runtime produces (height 23 for single-line text inputs at default
-# 9pt font, height 45 for TrackBar) so declared and runtime sizes agree by
-# construction.
+# MaskedTextBox, DateTimePicker, NumericUpDown, DomainUpDown, TrackBar,
+# HScrollBar/VScrollBar) declare the WinForms runtime size (height 23 for
+# single-line text inputs at default 9pt font, 45 for TrackBar, 17 for
+# scrollbars) so declared and runtime sizes agree by construction.
 CONTROL_SIZES = {
     "Button": (120, 30),
     "Label": (120, 30),
@@ -205,6 +238,17 @@ CONTROL_SIZES = {
     "DateTimePicker": (120, 23),
     "TabControl": (120, 30),
     "TabPage": (120, 30),
+    "LinkLabel": (120, 30),
+    "RichTextBox": (120, 96),
+    "MaskedTextBox": (120, 23),
+    "CheckedListBox": (120, 96),
+    "MonthCalendar": (200, 120),
+    "HScrollBar": (120, 17),
+    "VScrollBar": (17, 120),
+    "DomainUpDown": (120, 23),
+    "SplitContainer": (200, 100),
+    "TableLayoutPanel": (200, 100),
+    "FlowLayoutPanel": (200, 100),
     "DataGridView": (120, 30),
     "ListView": (120, 30),
     "TreeView": (120, 30),

@@ -430,6 +430,56 @@ PYEOF
 [ $? -eq 0 ] && ok "every type allocates the same prefix in the engine and the canvas" \
   || bad "prefixes disagree between the engine and the canvas"
 
+# And the differential matrix must mirror the same set of handled types, prefixes, NO_TEXT,
+# HAS_FONT (excluding Form, which the matrix models separately), and CONTROL_SIZES.
+python3 - <<'PYEOF'
+import importlib.util, re, sys
+
+engine = open('engine/src/TypeTable.cs', encoding='utf-8').read()
+canvas = open('extension/media/canvas.js', encoding='utf-8').read()
+
+handled = re.search(r'private static readonly Dictionary<string, string> Handled.*?\{(.*?)\n    \};',
+                    engine, re.S).group(1)
+e_types = set(re.findall(r'\["System\.Windows\.Forms\.(\w+)"\]', handled))
+
+e_prefix = dict(re.findall(r'"(\w+)" => "(\w+)"',
+    re.search(r'public static string Prefix.*?switch\s*(.*?);', engine, re.S).group(1)))
+
+c_no_text = set(re.findall(r"'(\w+)'",
+    re.search(r'const NO_TEXT = new Set\(\[(.*?)\]\);', canvas, re.S).group(1)))
+c_has_font = set(re.findall(r"'(\w+)'",
+    re.search(r'const HAS_FONT = new Set\(\[(.*?)\]\);', canvas, re.S).group(1))) - {'Form'}
+
+spec = importlib.util.spec_from_file_location('gen_matrix', 'scripts/gen-differential-matrix.py')
+gen = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gen)
+
+m_types = set(gen.TYPES)
+errors = []
+if len(gen.TYPES) != len(m_types):
+    errors.append('TYPES contains duplicates')
+if e_types != m_types:
+    missing = sorted(e_types - m_types)
+    extra = sorted(m_types - e_types)
+    if missing: errors.append('missing from matrix TYPES: ' + ', '.join(missing))
+    if extra: errors.append('extra in matrix TYPES: ' + ', '.join(extra))
+for t in sorted(e_types & m_types):
+    if e_prefix.get(t) != gen.PREFIX.get(t):
+        errors.append(f'PREFIX mismatch for {t}: engine={e_prefix.get(t)} matrix={gen.PREFIX.get(t)}')
+if c_no_text != set(gen.NO_TEXT):
+    errors.append(f'NO_TEXT mismatch: canvas-only={sorted(c_no_text - set(gen.NO_TEXT))} matrix-only={sorted(set(gen.NO_TEXT) - c_no_text)}')
+if c_has_font != set(gen.HAS_FONT):
+    errors.append(f'HAS_FONT mismatch: canvas-only={sorted(c_has_font - set(gen.HAS_FONT))} matrix-only={sorted(set(gen.HAS_FONT) - c_has_font)}')
+missing_sizes = sorted(m_types - set(gen.CONTROL_SIZES))
+if missing_sizes:
+    errors.append('missing from matrix CONTROL_SIZES: ' + ', '.join(missing_sizes))
+for err in errors:
+    print('  ', err)
+sys.exit(1 if errors else 0)
+PYEOF
+[ $? -eq 0 ] && ok "differential matrix mirrors engine and canvas across all $(grep -c '\["System.Windows.Forms' engine/src/TypeTable.cs) types" \
+  || bad "differential matrix disagrees with engine or canvas"
+
 sect "[roslyn] leaf widgets read as modelled, not locked"
 work leafwidgets LeafForm
 # Re-parse: `work` stages a new file, so $OUT is stale from the previous section otherwise.
