@@ -88,6 +88,7 @@ public sealed class Patcher
             if (incomingById.ContainsKey(id)) continue;
             var cs = doc.Controls[id];
             if (!TypeTable.IsHandled(cs.Type)) continue;  // SAFETY: never delete unmodelled
+            if (DesignerDocument.IsUnderNonContainer(cs, doc.Controls)) continue;  // SAFETY: hidden inside non-container
             DeleteControl(id, cs);
         }
 

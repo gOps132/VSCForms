@@ -1054,6 +1054,76 @@ else
   echo "$ZO_MOVE_BUILD" | grep -E "error" | head -4 | sed 's/^/        /'
 fi
 
+sect "[roslyn] layout panels: TableLayoutPanel, FlowLayoutPanel, SplitContainer preserve children and warn (C2 #17)"
+work layoutpanels LayoutPanelForm
+send "{\"id\":1,\"cmd\":\"parse\",\"path\":\"$FILE\"}" | python3 -c "
+import json,sys
+res=json.load(sys.stdin)
+assert res['ok'], res
+s=res['schema']
+assert not s['analysis']['refuses'], s['analysis']['refuses']
+ids=[c['id'] for c in s['controls']]
+assert ids==['tlpGrid','flpRow','splMain','btnOutside'], f'unexpected root controls: {ids}'
+ws=' '.join(s['analysis']['warnings'])
+assert 'TableLayoutPanel' in ws and 'FlowLayoutPanel' in ws and 'SplitContainer' in ws, f'missing C2 warning: {ws}'
+assert '5 nested child control(s)' in ws, f'unexpected child count in warning: {ws}'
+" && ok "layout panel children stay hidden with C2 warning and no refusal" || bad "layout panels parse failed"
+
+work layoutpanels LayoutPanelForm
+BEFORE=$(cat "$FILE")
+python_tweak "pass" >/dev/null
+AFTER=$(cat "$FILE")
+[ "$BEFORE" = "$AFTER" ] && ok "untouched layout panel form round-trips byte-identical" \
+  || bad "untouched layout panel form changed on no-op generate"
+
+work layoutpanels LayoutPanelForm
+BEFORE_FILE=$(mktemp)
+cp "$FILE" "$BEFORE_FILE"
+python_tweak "
+for c in s['controls']:
+    if c['id']=='btnOutside':
+        c['properties']['x']=40
+        c['properties']['y']=264" >/dev/null
+CHANGED=$(diff -u "$BEFORE_FILE" "$FILE" | grep -cE '^[+-][^+-]' || true)
+MISSING=""
+for keep in "btnCell" "pnlNested" "btnGrandchild" "btnPane1" "btnPane2" "tlpGrid.Controls.Add(this.btnCell, 0, 0)" "flpRow.Controls.Add(this.pnlNested)" "pnlNested.Controls.Add(this.btnGrandchild)" "splMain.Panel1.Controls.Add(this.btnPane1)" "splMain.Panel2.Controls.Add(this.btnPane2)"; do
+  grep -qF "$keep" "$FILE" || MISSING="$MISSING"$'\n'"        - $keep"
+done
+rm -f "$BEFORE_FILE"
+[ "$CHANGED" -eq 2 ] && [ -z "$MISSING" ] && ok "editing sibling preserves all nested layout panel children and touches only 2 lines" \
+  || bad "editing sibling altered/deleted nested children (changed=$CHANGED):$MISSING"
+
+LP_SRC=$(mktemp -d)/layoutpanels/src
+mkdir -p "$LP_SRC"
+cp fixtures/layoutpanels/LayoutPanelForm.Designer.cs "$LP_SRC/"
+cat > "$LP_SRC/Form.cs" <<'CSEOF'
+using System;
+using System.Windows.Forms;
+namespace FixtureLayoutPanels {
+  public partial class LayoutPanelForm : Form {
+    public LayoutPanelForm() { InitializeComponent(); }
+  }
+}
+CSEOF
+cat > "$LP_SRC/P.csproj" <<'CSPROJ'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <OutputType>Library</OutputType>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+</Project>
+CSPROJ
+LP_BUILD=$(cd "$LP_SRC" && dotnet build -v q --nologo 2>&1)
+if echo "$LP_BUILD" | grep -q "Build succeeded"; then
+  ok "the layout panels fixture compiles as real WinForms controls"
+else
+  bad "layout panels fixture FAILED to compile"
+  echo "$LP_BUILD" | grep -E "error" | head -4 | sed 's/^/        /'
+fi
+
 echo "roslyn tier: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ] || exit 1
 # --------------------------------------------------------------- compile tier
