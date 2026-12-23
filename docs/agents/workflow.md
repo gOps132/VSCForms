@@ -97,14 +97,14 @@ flowchart LR
 2. **Headless Execution Substrate**:
    - Runs as a headless test runner / CLI daemon over SSH or local RPC.
    - **Portability**: Executes identically in a local macOS UTM Windows VM and on GitHub Actions native Windows CI runners (`windows-latest`).
-     **Verified on both.** The UTM half runs the same matrix — 438 forms, 876 controls — in a
+     **Verified on both.** The UTM half runs the same matrix — 438 forms, 876 controls (measured at 19 types) — in a
      Windows 11 ARM64 guest on Apple Silicon, and the renders it produces are **byte-identical**
      to the `windows-latest` ones. See #64 for the procedure and the traps.
    - Zero dependency on GUI mouse/keyboard automation or window focus.
 
 3. **Deterministic Permutation Matrix**:
    - Test inputs are synthesized systematically across:
-     - Handled controls (19 types)
+     - Handled controls (30 types)
      - Property permutations (`Font`, `BackColor`, `ForeColor`, `Items`, `ClientSize`, etc.)
      - Dialects (classic, templated, bare, this-style)
      - Container hierarchies (Form, Panel, GroupBox, TabControl/TabPage)

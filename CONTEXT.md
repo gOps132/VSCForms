@@ -59,11 +59,12 @@ _Avoid_: style, formatting, flavour (a dialect determines what we *emit*, not ho
 "style" invites the assumption that one is canonical)
 
 **Handled Types**:
-The 19 control types with modelled rendering and editable appearance, enumerated in
-`SCHEMA.md`. Chosen from measurement over a corpus of 154 real Designer Files — but note the
-**47.9% figure was measured at 10 types** (predates leaf 4 + Tab 2 + placeholders 3) and has
-not been re-measured, because the corpus is deliberately not committed (see
-`fixtures/README.md`). Re-measure before quoting it.
+The 30 control types with modelled rendering and editable appearance, enumerated in
+`SCHEMA.md`. Chosen from measurement over a corpus of 154 real Designer Files plus parity
+expansion — note the **47.9% figure was measured at 10 types** (predates leaf 4 + Tab 2 +
+placeholders 3 + T1 leaf inputs 8 + partial containers 3) and has not been re-measured,
+because the corpus is deliberately not committed (see `fixtures/README.md`). Re-measure before
+quoting it.
 _Avoid_: v1 types (v1 is a version, these are a set)
 
 ## Deliberate non-goals
@@ -77,9 +78,9 @@ These are decisions, not omissions. Each has an ADR.
 - **No pixel parity.** We cannot call `OnPaint` on real controls, because WinForms is
   Windows-only and that dependency is in the rendering primitive itself. The canvas is a
   *layout* view, not a *rendering* view.
-- **No event scaffolding.** No `btnSubmit_Click` generation in v1. (Renaming a control and
-  updating the references a handler implies is a much smaller claim on `Form1.cs` than
-  generating handlers would be, and it has its own decision — ADR 0008.)
+- **Bounded event scaffolding.** `wireEvent`/`unwireEvent` perform dual-file surgical event
+  wiring across `Form.Designer.cs` and `Form.cs` per ADR 0011 (superseding the earlier v1
+  deferral). Rename stays separate under ADR 0008.
 
 ## Verification
 
