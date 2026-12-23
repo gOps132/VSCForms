@@ -28,6 +28,16 @@ fixed, `SCHEMA.md`'s `textAlign` shape documented). Re-verify by reading
   profile; clean-OS and other-platform desktop runs remain unverified.
   Package checks (#99) reject companion dependencies, direct extension lookups,
   missing host or canvas assets, and empty engine bundle headers.
+- **Offline installed-VSIX evidence** ([#101](https://github.com/gOps132/VSCForms/issues/101),
+  [offline-verification.md](offline-verification.md)): on macOS arm64 with VS
+  Code 1.151.1, the offline CLI installs and opens the local VSIX in a
+  temp profile under `sandbox-exec` (outbound denied except loopback), with a
+  negative network control. Opens, saves a no-op byte-identically, moves
+  `btnCalculate` X 120 → 121 with code-behind unchanged, then reopens offline
+  and shows X = 121. Static package checks reject external webview asset URLs
+  and require the `default-src 'none'` webview CSP. Scope limits: macOS only,
+  one fully modelled fixture, no clean-OS proof, project generation/running
+  kept separate.
 - **19 handled types** (`TypeTable.Handled`, mirrored by canvas `HANDLED` —
   both directions enforced by `test/verify.sh`): Button, Label, TextBox,
   CheckBox, RadioButton, ComboBox, ListBox, PictureBox, Panel, GroupBox,
