@@ -227,10 +227,9 @@ VSCForms is faithful to the WinForms **design-time serializer**. It does not rep
 | **No Dock/Anchor layout** | Stacking/resize algorithm requires real Windows HWND | Refused — read-only with reason |
 | **No `.resx` reading** | 41.6% of real forms store geometry/text in resources | Refused — half-reading is worse |
 | **No pixel-perfect rendering** | Cannot call `OnPaint` on real controls | Canvas is structural, not visual |
-| **No event scaffolding** | `btnSubmit_Click` generation out of scope for v1 | Planned post-v1 |
-| **19 handled types only** | Chosen from 154-file corpus measurement | Containers Panel/GroupBox/TabControl/TabPage; DataGridView/ListView/TreeView placeholders display-only |
+| **30 handled types only** | Chosen from 154-file corpus + parity expansion | Containers Panel/GroupBox/TabControl/TabPage; SplitContainer/TableLayoutPanel/FlowLayoutPanel partial (C2 warning, children preserved); DataGridView/ListView/TreeView placeholders display-only |
 
-> **Measured coverage**: 47.9% per-form ceiling was measured at 10 types and is stale (predates leaf 4 + Tab 2 + placeholders 3 — now 19). Do not quote as current; re-measure needs a fresh corpus (corpus not committed). A well-structured real-world form reaches **91.4%**.
+> **Measured coverage**: 47.9% per-form ceiling was measured at 10 types and is stale (predates leaf 4 + Tab 2 + placeholders 3 + T1 leaf inputs 8 + partial containers 3 — now 30). Do not quote as current; re-measure needs a fresh corpus (corpus not committed). A well-structured real-world form reaches **91.4%**.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -243,7 +242,9 @@ VSCForms is faithful to the WinForms **design-time serializer**. It does not rep
 
 # Individual tiers
 ./test/verify.sh                    # Roslyn invariants + real WinForms compile
+./test/verify-differential-matrix.sh # 30-type x dialect x property x container matrix
 ./test/verify-dialects.sh           # 4 dialects + declared style, each compiles
+./test/verify-events.sh             # Event wiring/unwiring (ADR 0011)
 ./test/verify-generator.sh          # Project generation & round-trip read
 ./test/verify-rename.sh             # Rename including code-behind references
 node extension/test/hostHarness.js  # Canvas DOM: rendering, locked boxes, coverage

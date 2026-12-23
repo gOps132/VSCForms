@@ -130,6 +130,7 @@ And one tier covers the *cross-product*, which the hand-authored fixtures cannot
   the layout job has a canary step that fails if its own output contains `SKIP`.
 - **The generator and rename tiers run in CI** (`engine` job). They were local-only for one
   commit — which meant the two tiers guarding the riskiest operations were the two CI never ran.
+  (`test/verify-events.sh` runs in `test/run-all.sh`, not yet in `.github/workflows/ci.yml`.)
 - **Rename is the only operation that leaves the Designer File, and it refuses rather than
   guessing** (ADR 0008). The control's name also appears in the hand-written `Form1.cs`
   (`btnGo.Click += …`), and a rename that touched only the Designer File leaves `CS1061` in the
@@ -156,14 +157,14 @@ And one tier covers the *cross-product*, which the hand-authored fixtures cannot
 - Measured limits, not guesses: **41.6%** of real forms use `ApplyResources`, **40.9%** use
   `Dock`/`Anchor`. Those drive the refusals.
 - **The 47.9% per-form coverage ceiling is STALE.** It was measured at 10 handled types; there
-  are now 19 (leaf 4 + Tab 2 + placeholders 3). Do not quote it as a current figure and do not infer
+  are now 30 (leaf 4 + Tab 2 + placeholders 3 + T1 leaf inputs 8 + partial containers 3). Do not quote it as a current figure and do not infer
   that adding types moves coverage much — §1 of `docs/spec-features.md` shows it does not,
   because most forms that need a new type are refused anyway. Re-measuring needs a fresh
   corpus, which is deliberately not committed (`fixtures/README.md`).
 - Type resolution is **purely syntactic** — we never load an assembly. A type we don't
   recognise is locked, not an error.
-- Adding a type to `engine/src/TypeTable.cs` requires a row in the canvas `HANDLED` list too,
-  or it renders as a locked box with no way to tell why.
+- Adding a type to `engine/src/TypeTable.cs` requires matching entries in both canvas `HANDLED`
+  and `scripts/gen-differential-matrix.py` (3-way parity enforced by `test/verify.sh`).
 - **Every feature change updates `docs/tracker.md` in the same change.** If the user asks to
   implement a feature, add or refresh its tracker row (status, scope, spec link) alongside the
   code — never ship an untracked capability or leave a shipped row reading as missing.

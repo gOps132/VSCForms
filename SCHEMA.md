@@ -332,22 +332,27 @@ Step 6 is the safety invariant. If the diff logic is ever unsure, it emits nothi
 
 Fully modelled — real widgets, editable properties:
 
-**19 control types**, plus `Form` itself:
+**30 control types**, plus `Form` itself:
 
 `Button`, `Label`, `TextBox`, `CheckBox`, `RadioButton`, `ComboBox`, `ListBox`,
 `PictureBox`, `Panel`, `GroupBox`, `TrackBar`, `ProgressBar`, `NumericUpDown`,
-`DateTimePicker`, `TabControl`, `TabPage`, `DataGridView`, `ListView`, `TreeView`,
-and `Form`
+`DateTimePicker`, `TabControl`, `TabPage`, `LinkLabel`, `RichTextBox`, `MaskedTextBox`,
+`CheckedListBox`, `MonthCalendar`, `HScrollBar`, `VScrollBar`, `DomainUpDown`,
+`SplitContainer`, `TableLayoutPanel`, `FlowLayoutPanel`, `DataGridView`, `ListView`,
+`TreeView`, and `Form`
 
 `Form` is listed here but is NOT in `TypeTable.Handled` — it is resolved separately, because a
-form is the document rather than a control inside it. So "19 types" means 19 rows in
-`Handled`, and 20 names on this list. The two must not be conflated; the count in
+form is the document rather than a control inside it. So "30 types" means 30 rows in
+`Handled`, and 31 names on this list. The two must not be conflated; the count in
 `CONTEXT.md` is the `Handled` count.
 
 Containers modelled: `Panel`, `GroupBox`, `TabControl`, `TabPage` (two-level:
-`tabControl.Controls.Add(page)`, `page.Controls.Add(...)`). `DataGridView`, `ListView`,
-`TreeView` are read-only placeholders — labelled boxes with no interior, display-only by
-design.
+`tabControl.Controls.Add(page)`, `page.Controls.Add(...)`). Partial layout containers
+`SplitContainer`, `TableLayoutPanel`, and `FlowLayoutPanel` are modelled for their own
+geometry/structure only, with nested children preserved-but-invisible and disclosed via a C2
+read-only warning ([ADR 0003 amendment](docs/adr/0003-amendment-partial-container.md)).
+`DataGridView`, `ListView`, `TreeView` are read-only placeholders — labelled boxes with no
+interior, display-only by design.
 
 The four leaf widgets render no text, so the canvas disables the `Text` field for them —
 see `docs/spec-leaf-widgets.md` §3. `Minimum`/`Maximum`/`Value` are modelled for

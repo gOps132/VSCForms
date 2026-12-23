@@ -13,8 +13,8 @@ Issue map: [#1](https://github.com/gOps132/VSCForms/issues/1) (children #2–#19
 plus D5–D10 (#32–#37) and E1 (#61), one per gap row). Triage per
 `docs/agents/triage-labels.md` before claiming.
 
-Last verified: `a93607f` (the differential-oracle wave: E1 shipped, #62 and #63
-fixed, `SCHEMA.md`'s `textAlign` shape documented). Re-verify by reading
+Last verified: `cc3ad34` (merged PRs #103 offline VSIX verification, #104 30-type matrix
++ 3-way parity, #105 C2 partial-container child preservation & warning). Re-verify by reading
 `engine/src/TypeTable.cs`, `extension/media/canvas.js` (`HANDLED`),
 `engine/src/Schema.cs`, `engine/src/Patcher.cs`, and `SCHEMA.md` — not by memory.
 
@@ -38,11 +38,14 @@ fixed, `SCHEMA.md`'s `textAlign` shape documented). Re-verify by reading
   and require the `default-src 'none'` webview CSP. Scope limits: macOS only,
   one fully modelled fixture, no clean-OS proof, project generation/running
   kept separate.
-- **19 handled types** (`TypeTable.Handled`, mirrored by canvas `HANDLED` —
-  both directions enforced by `test/verify.sh`): Button, Label, TextBox,
-  CheckBox, RadioButton, ComboBox, ListBox, PictureBox, Panel, GroupBox,
-  TrackBar, ProgressBar, NumericUpDown, DateTimePicker, TabControl, TabPage,
-  DataGridView, ListView, TreeView. Plus `Form` itself (resolved separately).
+- **30 handled types** (`TypeTable.Handled`, mirrored by canvas `HANDLED` and
+  `scripts/gen-differential-matrix.py` — 3-way parity enforced by `test/verify.sh`):
+  Button, Label, TextBox, CheckBox, RadioButton, ComboBox, ListBox, PictureBox,
+  Panel, GroupBox, TrackBar, ProgressBar, NumericUpDown, DateTimePicker,
+  TabControl, TabPage, LinkLabel, RichTextBox, MaskedTextBox, CheckedListBox,
+  MonthCalendar, HScrollBar, VScrollBar, DomainUpDown, SplitContainer,
+  TableLayoutPanel, FlowLayoutPanel, DataGridView, ListView, TreeView. Plus `Form`
+  itself (resolved separately).
 - **Containers modelled:** Panel, GroupBox, TabControl, TabPage (two-level:
   `tabControl.Controls.Add(page)`, `page.Controls.Add(...)`).
 - **Read-only placeholders:** DataGridView, ListView, TreeView render as
@@ -110,7 +113,7 @@ fixed, `SCHEMA.md`'s `textAlign` shape documented). Re-verify by reading
   tracker in the same commit → close the ticket), the Builder + Auditor dual-agent seam
   for high-risk `engine/` and cross-file work, and the **Headless Differential Oracle**
   contract (deterministic permutation matrix, Windows runtime oracle, fixture-first
-  discrepancy gate). **Contract only — the oracle itself is not built; see §2 E1.**
+  discrepancy gate). Implemented; see §2 E1.
 
 ## 2. Gaps to implement
 
@@ -146,7 +149,7 @@ exists) · `deferred+ADR` (do not start without an ADR amendment).
 | # | Gap | Spec | Note |
 |---|---|---|---|
 | C1 | `RightToLeft` mirroring | `spec-example-compatibility.md` B2 | Warns via `analysis.warnings` (banner); form stays editable, shown LTR. No mirroring simulation. (#16) |
-| C2 | `TableLayoutPanel` children with default `Dock`/`Anchor` shown flat | `spec-example-compatibility.md` B2 | Flat rendering contradicts layout semantics. Feeds the B2 refusal decision. |
+| C2 | `TableLayoutPanel` children with default `Dock`/`Anchor` shown flat | `spec-example-compatibility.md` B2 | Mitigated (read-only warning, no layout simulation): nested children of `TableLayoutPanel`/`FlowLayoutPanel`/`SplitContainer` are no longer promoted to root or silently deleted on `generate`, and the engine emits a C2 warning disclosing panel type(s) and hidden child count per ADR 0003 amendment (`cc3ad34`, PR #105). |
 | C3 | Preserved-but-invisible form props: `AutoScaleMode/Dimensions`, `AutoSize`, `Margin/Padding`, `ClientSize` vs `Size` | `spec-example-compatibility.md` B2 | Warns on surprises only (explicit Margin/Padding, AutoSize where unmodelled, non-Font AutoScaleMode, Size-without-ClientSize); standard files stay quiet. Default design-time Form bounds fallback (300x300 or child bounds + margin) when ClientSize omitted, with dual insert/replace patch path (#75). Read-only disclosure, no editing. (#18) |
 
 ### D. Canvas QoL (from `spec-vs-parity.md` — PROPOSED reasoning, this file is state)
@@ -165,7 +168,7 @@ exists) · `deferred+ADR` (do not start without an ADR amendment).
 | D10 | Inspector Categorized + Alphabetical views | shipped | S | `spec-property-tabs.md` §§1–2 | Presentational sort/group toggle over flat rows (Flat/Categorized/Alphabetical buttons in the inspector; view state only, switching never commits so the file is byte-identical). Hardcoded per-property category table in canvas (`PROP_CATEGORIES`, VS `[Category]` values; unmapped → Misc); no engine table — categories never cross the protocol, same class as D1/D5. Live drag values look up inputs by id (index lookup breaks outside flat order). (#32) |
 | D11 | Click-order dominant selection + Ctrl+click + align-to-dominant | shipped | S | `spec-vs-parity.md` §1 | First-clicked member is the primary (`dominant` class + white handles in a group); align/same-size reference its edges/extents, not the group bbox; Ctrl/Cmd+click toggles membership (toggling off starts no drag); Shift+marquee adds, plain marquee replaces; locked never joins a group. View state only, no protocol change, no ADR. (#47) |
 | D12 | Draw-to-create + dblclick-populate + Enter-add + live snap on toolbox drag | shipped | S | `spec-vs-parity.md` §1 | Sticky armed tool (toolbox click toggles, `armed` class + crosshair, Esc disarms, arming posts nothing); click places the default size, drag sizes the rect (live rubber band + Task 3 resize pull on the moving edges, container clamp); dblclick/Enter populate the cascade slot in the drill scope else the selected container else the form (TabControl resolves to its active page); dragover renders live guides and drop lands snapped scale-correct. All adds share the one createControl commit path (designer names, coverage); locked/refused never written. View state + existing path, no schema change, no ADR. (#50) |
-| D13 | Inspector bold+Reset, multi common-props, description pane, Events read-only | shipped | S | `spec-property-tabs.md` §§3–4 | Edited-since-load rows bold (`changed` class; recency, not defaultness — no per-type WinForms default table exists canvas-side); Reset deletes the model key and commits (geometry never resets, locked/refused never). Multi-select shows intersection rows only, each under existing single-select gating so every row keeps its INSERT path (agreed value or blank/indeterminate; geometry stays on the group ops; one edit writes all members, one commit). Hardcoded description pane (focus-driven, survives re-render). Events is a read-only note naming the A3 gap — wiring display needs the engine parse step (`spec-property-tabs.md` §4), full scaffolding the #28 ADR. Known engine limit: `generate` deletes scalar statements for no prop but Items, so resetting an already-stated colour/Font is answered "No changes to write". (#51) |
+| D13 | Inspector bold+Reset, multi common-props, description pane, Events read-only | shipped | S | `spec-property-tabs.md` §§3–4 | Edited-since-load rows bold (`changed` class; recency, not defaultness — no per-type WinForms default table exists canvas-side); Reset deletes the model key and commits (geometry never resets, locked/refused never). Multi-select shows intersection rows only, each under existing single-select gating so every row keeps its INSERT path (agreed value or blank/indeterminate; geometry stays on the group ops; one edit writes all members, one commit). Hardcoded description pane (focus-driven, survives re-render). Events originally shipped read-only in #51 and was later superseded by A3 (`wireEvent`/`unwireEvent`, Events tab, ADR 0011). Known engine limit: `generate` deletes scalar statements for no prop but Items, so resetting an already-stated colour/Font is answered "No changes to write". (#51) |
 | D14 | Containers: drag-reparent + TabPage targeting + TabStop + outline step-order | shipped | S–M | `spec-vs-parity.md` §1, `spec-features.md` §4 | Hover highlight, drop reparent with parent-relative coord conversion, TabPage active-page resolution, TabStop inspector checkbox (additive schema field, default true), outline step ▲▼ buttons via A1 Controls.Add move. Locked controls/containers never written; ambiguous-reparent refused. ADR 0010. (#52) |
 | D15 | WinForms visual fidelity & skeuomorphic styling | shipped | S | `docs/ui-ux-review.md` | Authentic WinForms button bevels, subtle gradients, vertical centering/padding, FlatStyle variants; authentic window title bar chrome (28px, VS Code titlebar theme colors, min/max/close window control box affordances); and design-time hatched/diagonal stripe background with crisp border and lock badge/watermark for locked controls. (#76) |
 
@@ -178,8 +181,8 @@ formerly listed there shipped (D1–D4, A4, C1/C3) or moved to D5–D10 above.
 
 | # | Gap | Status | Cost | Spec | Note |
 |---|---|---|---|---|---|
-| E1 | Headless Differential Oracle — deterministic matrix + fixture-first gate | shipped (Windows runtime half in CI) | L | `docs/agents/workflow.md` §3 | **The contract is now implemented.** `scripts/gen-differential-matrix.py` synthesises a deterministic permutation matrix — 19 handled types × the 4 dialects × 4 container hierarchies × the bare/full property variants, plus the 4 encoding variants (LF/CRLF × BOM/no-BOM) — reproducible byte-for-byte, and **not committed**: only a divergence is. `test/verify-differential-matrix.sh` drives the engine over it on every platform (4,015 assertions, seconds): structure (parses, refuses nothing, 100% modelled, nests correctly, round-trips byte-identically), properties (**every** property the canvas offers, in BOTH directions — INSERT *and* REPLACE — in the file's own dialect, touching nothing else), form-level properties in all four dialects, and a compile phase that builds the patched output as a real WinForms project. `scripts/run-windows-matrix.sh` is the runtime half: 438 forms and 876 controls in ONE assembly, checked against the real WinForms runtime (`verify/windows-layout/Program.cs --matrix`), on `windows-latest`, and it **renders** each form (`out/matrix-renders/`) — the VS WinForms designer hosts real controls and asks WinForms to paint them, so the designer's pixels ARE the runtime's pixels, which makes a runtime render the reference image for a visual-parity check with no Visual Studio and no GUI automation. The **fixture-first gate** collapses divergences by root cause, writes one reproduction per cause into `fixtures/differential/` with a manifest, prints the `gh issue create` command (it does not commit and does not file: CI has no push authority), and replays every committed fixture as a regression. Black-box only: the Visual Studio designer binaries are never decompiled, and runtime semantics come from the MIT-licensed `dotnet/winforms`. It found two shipped bugs on its first run — `Text` had no INSERT path (#62) and a TextBox's `TextAlign` was written as `ContentAlignment`, which does not compile (#63) — and it also exposed a parse-time performance defect in the declared-style discovery. Control default bounds and heights align with runtime metrics across all leaf controls (TextBox, ComboBox, DateTimePicker, NumericUpDown, TrackBar) with zero exclusions (#65). |
-| E2 | UTM Windows sandbox — visual parity vs the Visual Studio WinForms designer | shipped (oracle verified; VS designer workflow unblocked) | L | `docs/agents/workflow.md` §3, `docs/ui-ux-review.md`, `docs/agents/utm-windows.md` | **The oracle half is done and the VS designer workflow is operational.** The Windows 11 ARM64 guest in UTM runs the whole matrix — 438 forms, 876 controls — and its renders are **byte-identical** to `windows-latest`'s, so `docs/agents/workflow.md` §3's portability clause is VERIFIED. Visual Studio Community 2026 is operational in UTM with the full `Microsoft.VisualStudio.Workload.ManagedDesktop` WinForms designer stack (`DesignToolsServer`). `scripts/utm-vs-open.sh` bridges host projects from `~/dev/shared/windows11/` (`Z:\`) to native NTFS (`C:\Users\Public\`, bypassing the WebDAV `MSB3552` recursive globbing trap), verifies `dotnet build`, and launches Visual Studio. The README's "runs natively on macOS, Linux and Windows" is verified (win32-x64 engine parses fixtures in VS Code on Windows). (#64) |
+| E1 | Headless Differential Oracle — deterministic matrix + fixture-first gate | shipped (Windows runtime half in CI) | L | `docs/agents/workflow.md` §3 | **The contract is now implemented.** `scripts/gen-differential-matrix.py` synthesises a deterministic permutation matrix — 30 handled types (3-way parity enforced by `test/verify.sh`, PR #104) × the 4 dialects × 4 container hierarchies × the bare/full property variants, plus the 4 encoding variants (LF/CRLF × BOM/no-BOM) — reproducible byte-for-byte, and **not committed**: only a divergence is. `test/verify-differential-matrix.sh` drives the engine over it on every platform (5,911 assertions across 710 cases, seconds): structure (parses, refuses nothing, 100% modelled, nests correctly, round-trips byte-identically), properties (**every** property the canvas offers, in BOTH directions — INSERT *and* REPLACE — in the file's own dialect, touching nothing else), form-level properties in all four dialects, and a compile phase that builds the patched output as a real WinForms project. `scripts/run-windows-matrix.sh` is the runtime half: 702 forms and 1,404 controls in ONE assembly on `windows-latest` (previously 438 forms and 876 controls at 19 types), checked against the real WinForms runtime (`verify/windows-layout/Program.cs --matrix`), and it **renders** each form (`out/matrix-renders/`) — the VS WinForms designer hosts real controls and asks WinForms to paint them, so the designer's pixels ARE the runtime's pixels, which makes a runtime render the reference image for a visual-parity check with no Visual Studio and no GUI automation. The **fixture-first gate** collapses divergences by root cause, writes one reproduction per cause into `fixtures/differential/` with a manifest, prints the `gh issue create` command (it does not commit and does not file: CI has no push authority), and replays every committed fixture as a regression. Black-box only: the Visual Studio designer binaries are never decompiled, and runtime semantics come from the MIT-licensed `dotnet/winforms`. It found two shipped bugs on its first run — `Text` had no INSERT path (#62) and a TextBox's `TextAlign` was written as `ContentAlignment`, which does not compile (#63) — and it also exposed a parse-time performance defect in the declared-style discovery. Control default bounds and heights align with runtime metrics across all leaf controls (TextBox, ComboBox, DateTimePicker, NumericUpDown, TrackBar) with zero exclusions (#65). |
+| E2 | UTM Windows sandbox — visual parity vs the Visual Studio WinForms designer | shipped (oracle verified; VS designer workflow unblocked) | L | `docs/agents/workflow.md` §3, `docs/ui-ux-review.md`, `docs/agents/utm-windows.md` | **The oracle half is done and the VS designer workflow is operational.** The Windows 11 ARM64 guest in UTM runs the whole matrix — 438 forms, 876 controls (measured at 19 types) — and its renders are **byte-identical** to `windows-latest`'s, so `docs/agents/workflow.md` §3's portability clause is VERIFIED. Visual Studio Community 2026 is operational in UTM with the full `Microsoft.VisualStudio.Workload.ManagedDesktop` WinForms designer stack (`DesignToolsServer`). `scripts/utm-vs-open.sh` bridges host projects from `~/dev/shared/windows11/` (`Z:\`) to native NTFS (`C:\Users\Public\`, bypassing the WebDAV `MSB3552` recursive globbing trap), verifies `dotnet build`, and launches Visual Studio. The README's "runs natively on macOS, Linux and Windows" is verified (win32-x64 engine parses fixtures in VS Code on Windows). (#64) |
 
 ## 3. Deliberately not planned (do not re-propose without an ADR)
 
@@ -209,6 +212,14 @@ unchanged by this wave: the schema's shape did not move, only the patcher's cove
 it (`Text` gained an INSERT path; `TextAlign` is now type-aware). `AGENTS.md` gained the
 matrix tier in "Verifying" and in the "which tier proves what" list.
 
+Re-swept at `cc3ad34`: updated `README.md`, `SCHEMA.md`, `CONTEXT.md`, `AGENTS.md`,
+`docs/agents/workflow.md`, and this file from 19 → 30 handled types (3-way parity
+enforced by `test/verify.sh` after PR #104), reconciled stale "no event scaffolding"
+claims with ADR 0011 (A3 shipped), updated E1 counts (`5,911` headless assertions /
+`702` Windows runtime forms, `1,404` controls), and noted PR #105's C2 warning and
+child-preservation fix. Known CI gap (workflow file untouched): `test/verify-events.sh`
+runs in `test/run-all.sh` but is not yet invoked in `.github/workflows/ci.yml`.
+
 ## 5. How to use this file
 
 1. Starting work? Find or add the row first.
@@ -222,5 +233,5 @@ matrix tier in "Verifying" and in the "which tier proves what" list.
 ## Verification tier reference (from review Agent 2)
 - `compile`: builds patched file as real WinForms (`net10.0-windows`) — proves C# syntax valid
 - `roslyn`: surgical patch accuracy (exact changed lines, untouched structures survive)
-- `matrix` (headless): property coverage over all permutations (4,135 assertions, all platforms)
+- `matrix` (headless): property coverage over all permutations (5,911 assertions across 710 cases, all platforms)
 - `layout` (Windows CI): runtime geometry comparison against real VS WinForms designer pixels
