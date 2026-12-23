@@ -184,7 +184,8 @@ public sealed class DesignerDocument
                 //   this.pnl.Controls   -> receiver is `this.pnl`, also this-qualified
                 //   Controls.Add        -> receiver is an IdentifierName, not qualified
                 if (es.Expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax addCall }
-                    && addCall.Expression is MemberAccessExpressionSyntax controlsAccess)
+                    && addCall.Expression is MemberAccessExpressionSyntax controlsAccess
+                    && controlsAccess.Expression is not MemberAccessExpressionSyntax { Name.Identifier.Text: "Panel1" or "Panel2" })
                     qualifiedControlsCollection = controlsAccess.Expression switch
                     {
                         ThisExpressionSyntax => true,
@@ -466,6 +467,29 @@ public sealed class DesignerDocument
         if (hasFormSize && !hasFormClientSize)
         {
             r.Warnings.Add("This form sets Size without ClientSize. VSCForms frames the form from ClientSize.");
+        }
+
+        // Partial layout panels (C2 / #17): TableLayoutPanel, FlowLayoutPanel, and
+        // SplitContainer are handled as boxes, not simulated containers. Their children
+        // stay preserved-but-invisible in the file rather than shown flat or deleted.
+        var layoutPanelIds = new HashSet<string>(StringComparer.Ordinal);
+        var layoutPanelTypes = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var kv in index)
+        {
+            var simple = TypeTable.SimpleName(kv.Value.Type);
+            if (simple is "TableLayoutPanel" or "FlowLayoutPanel" or "SplitContainer")
+            {
+                layoutPanelIds.Add(kv.Key);
+                layoutPanelTypes.Add(simple);
+            }
+        }
+        if (layoutPanelIds.Count > 0)
+        {
+            var hiddenChildren = index.Values.Count(cs => HasAncestorIn(cs, index, layoutPanelIds));
+            var typeList = string.Join(", ", layoutPanelTypes);
+            r.Warnings.Add(hiddenChildren > 0
+                ? $"This form uses {typeList} ({layoutPanelIds.Count} control(s)) with {hiddenChildren} nested child control(s). VSCForms does not simulate table, flow, or split layout; those children are preserved untouched in the file and not shown on the canvas."
+                : $"This form uses {typeList} ({layoutPanelIds.Count} control(s)). VSCForms does not simulate table, flow, or split layout; children inside are preserved untouched in the file and not shown on the canvas.");
         }
 
         if (index.Count > 0 && index.Values.All(c => !TypeTable.IsHandled(c.Type)))
@@ -1021,16 +1045,53 @@ public sealed class DesignerDocument
         return null;
     }
 
+    /// <summary>
+    /// True when <paramref name="cs"/> sits inside any control whose children are not
+    /// exposed in the schema (e.g. TableLayoutPanel, FlowLayoutPanel, SplitContainer,
+    /// or a locked container). Walks the full ancestor chain with a cycle guard so
+    /// grandchildren inside a regular Panel nested inside a hidden container are covered too.
+    /// </summary>
+    internal static bool IsUnderNonContainer(ControlSyntax cs, Dictionary<string, ControlSyntax> controls)
+    {
+        var visited = new HashSet<string>(StringComparer.Ordinal) { cs.Id };
+        var parentId = cs.Parent;
+        while (parentId is not null && parentId != "Controls" && visited.Add(parentId))
+        {
+            if (!controls.TryGetValue(parentId, out var parent)) break;
+            if (!TypeTable.IsContainer(parent.Type)) return true;
+            parentId = parent.Parent;
+        }
+        return false;
+    }
+
+    private static bool HasAncestorIn(ControlSyntax cs, Dictionary<string, ControlSyntax> controls, HashSet<string> targets)
+    {
+        var visited = new HashSet<string>(StringComparer.Ordinal) { cs.Id };
+        var parentId = cs.Parent;
+        while (parentId is not null && parentId != "Controls" && visited.Add(parentId))
+        {
+            if (targets.Contains(parentId)) return true;
+            if (!controls.TryGetValue(parentId, out var parent)) break;
+            parentId = parent.Parent;
+        }
+        return false;
+    }
+
     private static bool TryParseAddCall(ExpressionSyntax expr, out string? container, out string? child)
     {
         container = null; child = null;
-        // Shape: <recv>.Controls.Add(<child>)   — where <recv> may be `this`, a bare `Controls`,
-        // `this.panel1`, or a bare `panel1`.
+        // Shapes:
+        //   <recv>.Controls.Add(<child>)                    — Form, Panel, GroupBox, FlowLayoutPanel, 1-arg TableLayoutPanel
+        //   <recv>.TabPages.Add(<child>)                    — TabControl
+        //   <recv>.Controls.Add(<child>, col, row)          — TableLayoutPanel 3-arg overload
+        //   <recv>.Panel1.Controls.Add(<child>) / Panel2    — SplitContainer
         if (expr is not InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax add } inv) return false;
         if (add.Name.Identifier.Text != "Add") return false;
         if (add.Expression is not MemberAccessExpressionSyntax controls) return false;
-        if (controls.Name.Identifier.Text is not ("Controls" or "TabPages")) return false;
+        var collectionName = controls.Name.Identifier.Text;
+        if (collectionName is not ("Controls" or "TabPages")) return false;
 
+        bool isSplitPanel = false;
         if (controls.Expression is ThisExpressionSyntax)
         {
             container = "Controls";              // this.Controls.Add(x)
@@ -1039,14 +1100,24 @@ public sealed class DesignerDocument
         {
             container = ownerName;               // panel1.Controls.Add(x) / this.panel1.Controls.Add(x)
         }
+        else if (collectionName == "Controls"
+            && controls.Expression is MemberAccessExpressionSyntax { Name.Identifier.Text: "Panel1" or "Panel2" } splitPanel
+            && TryGetControlName(splitPanel.Expression, out var splitOwner))
+        {
+            container = splitOwner;              // spl.Panel1.Controls.Add(x) / this.spl.Panel2.Controls.Add(x)
+            isSplitPanel = true;
+        }
         else
         {
             return false;
         }
 
-        // The argument is the child: either `this.x` or a bare `x`.
-        if (inv.ArgumentList.Arguments.Count == 1
-            && TryGetControlName(inv.ArgumentList.Arguments[0].Expression, out var argName))
+        // The first argument is the child: either `this.x` or a bare `x`.
+        // TableLayoutPanel also has Controls.Add(Control, int column, int row).
+        var argCount = inv.ArgumentList.Arguments.Count;
+        bool validArity = argCount == 1
+            || (argCount == 3 && collectionName == "Controls" && container != "Controls" && !isSplitPanel);
+        if (validArity && TryGetControlName(inv.ArgumentList.Arguments[0].Expression, out var argName))
         {
             child = argName;
         }
